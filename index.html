@@ -42,6 +42,7 @@ input[type=range]{width:min(200px,40vw)}
 .circ{display:block;margin:4px auto;width:min(100%,300px);font:14px system-ui}
 pre{text-align:left;overflow-x:auto;margin:4px 0;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font-size:.78rem}
 .g details{min-width:0}
+canvas.ph{aspect-ratio:2}
 </style>
 </head>
 <body>
@@ -142,14 +143,21 @@ function amps(g,t){
   return [a,b].map((v,j)=>{const re=c*v[0]+s*ns[j][1],im=c*v[1]-s*ns[j][0];return [re*c-im*s,re*s+im*c]});
 }
 function dials(g){
-  const cv=g.el.querySelector('.ph'),w=cv.clientWidth,h=w/2.2,d=devicePixelRatio||1;
+  const cv=g.el.querySelector('.ph'),w=cv.clientWidth,h=w/2,d=devicePixelRatio||1;
   cv.width=w*d;cv.height=h*d;
   const c=cv.getContext('2d');c.scale(d,d);
-  const css=n=>getComputedStyle(document.body).getPropertyValue('--'+n),R=h*0.32,y=h*0.42;
+  const css=n=>getComputedStyle(document.body).getPropertyValue('--'+n),R=h*0.29,y=h*0.43;
   const before=amps(g,0),now=amps(g,angle/100);
   [0,1].forEach(j=>{
     const x=w*(j?0.72:0.28);
     c.beginPath();c.arc(x,y,R,0,7);c.strokeStyle=css('line');c.lineWidth=1;c.stroke();
+    // show where 1, i, −1 and −i sit on the dial
+    c.fillStyle=css('ink');c.font='bold 11px system-ui';c.textAlign='center';c.textBaseline='middle';
+    [['1',1,0,8],['i',0,1,8],['−1',-1,0,10],['−i',0,-1,9]].forEach(([t,re,im,gap])=>{
+      c.beginPath();c.arc(x+re*R,y-im*R,2,0,7);c.fill();
+      c.fillText(t,x+re*(R+gap),y-im*(R+gap));
+    });
+    c.textBaseline='alphabetic';
     const arrow=([re,im],color,width)=>{
       if(Math.hypot(re,im)<0.01)return;
       const px=x+re*R,py=y-im*R;
