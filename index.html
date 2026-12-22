@@ -43,10 +43,29 @@ input[type=range]{width:min(200px,40vw)}
 pre{text-align:left;overflow-x:auto;margin:4px 0;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font-size:.78rem}
 .g details{min-width:0}
 canvas.ph{aspect-ratio:2}
+/* HRG header and larger, softer look */
+body{font-size:16px;padding:14px;background:radial-gradient(circle at 0 0,color-mix(in srgb,var(--s) 14%,transparent),transparent 45%),radial-gradient(circle at 100% 0,color-mix(in srgb,var(--t) 14%,transparent),transparent 45%),var(--bg)}
+header{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:10px}
+h1{font-size:clamp(1.3rem,3.5vw,2rem)}
+.by{margin:0;text-align:left;font-weight:700;letter-spacing:.08em;color:var(--s)}
+body>.bar{display:flex;justify-content:center;margin:8px 0;gap:8px}
+button{padding:6px 16px;border-radius:999px;transition:background .15s}
+#gates button{font-size:1.6rem;font-weight:800;width:60px;height:60px;padding:0;border-radius:14px;border-width:2px}
+#states button{font-size:1.15rem}
+.grid{max-width:1100px}
+.g{border:1px solid var(--line);border-top:5px solid var(--c);border-radius:16px;padding:12px;box-shadow:0 8px 24px #0002}
+h2{font-size:1.3rem}
+canvas.ph{width:min(100%,460px)}
+.circ{width:min(100%,440px)}
+.res{font-size:1.6rem}
+.calc{font-size:1.35rem}
+@media (min-width:700px){.g>canvas:not(.ph){width:min(46vw,70vh,540px)}}
 </style>
 </head>
 <body>
-<h1>How does a gate change a qubit?</h1>
+<header>
+<div><h1>How does a gate change a qubit?</h1></div>
+</header>
 <div class="bar" id="gates">Gate:</div>
 <div class="bar" id="states">Start state:</div>
 <div class="bar">
@@ -56,6 +75,11 @@ canvas.ph{aspect-ratio:2}
 </div>
 <div class="grid" id="grid"></div>
 <p><small>Grey arrow: start. Pink arrow: after the gate. Dashed line: path. Drag a sphere to turn it.</small></p>
+<footer style="display:flex;justify-content:flex-end;margin-top:8px"><svg width="84" height="56" viewBox="0 0 96 64" role="img" aria-label="HRG logo">
+<rect width="96" height="64" rx="8" style="fill:var(--ink)"/>
+<text x="49.5" y="38" text-anchor="middle" style="fill:var(--bg);font:600 26px 'Helvetica Neue',Arial,sans-serif;letter-spacing:3px">HRG</text>
+<rect x="28" y="47" width="40" height="2" style="fill:var(--t)"/>
+</svg></footer>
 <script>
 const S={'|0⟩':{v:[[1,0],[0,0]],b:[0,0,1]},'|1⟩':{v:[[0,0],[1,0]],b:[0,0,-1]},
 '|+⟩':{v:[[1,0],[1,0]],b:[1,0,0],h:1},'|i⟩':{v:[[1,0],[0,1]],b:[0,1,0],h:1},
@@ -152,8 +176,8 @@ function dials(g){
     const x=w*(j?0.72:0.28);
     c.beginPath();c.arc(x,y,R,0,7);c.strokeStyle=css('line');c.lineWidth=1;c.stroke();
     // show where 1, i, −1 and −i sit on the dial
-    c.fillStyle=css('ink');c.font='bold 11px system-ui';c.textAlign='center';c.textBaseline='middle';
-    [['1',1,0,8],['i',0,1,8],['−1',-1,0,10],['−i',0,-1,9]].forEach(([t,re,im,gap])=>{
+    c.fillStyle=css('ink');c.font='bold 16px system-ui';c.textAlign='center';c.textBaseline='middle';
+    [['1',1,0,11],['i',0,1,11],['−1',-1,0,15],['−i',0,-1,12]].forEach(([t,re,im,gap])=>{
       c.beginPath();c.arc(x+re*R,y-im*R,2,0,7);c.fill();
       c.fillText(t,x+re*(R+gap),y-im*(R+gap));
     });
@@ -166,7 +190,7 @@ function dials(g){
     };
     arrow(before[j],css('line'),5);arrow(now[j],css('arr'),3);
     const [re,im]=now[j],len=Math.hypot(re,im);
-    c.fillStyle=css('ink');c.font='13px system-ui';c.textAlign='center';
+    c.fillStyle=css('ink');c.font='15px system-ui';c.textAlign='center';
     c.fillText(`|${j}⟩: ${len<0.01?'zero':len.toFixed(2)+' at '+(Math.round(Math.atan2(im,re)*180/Math.PI)||0)+'°'}`,x,h-6);
   });
 }
