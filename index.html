@@ -36,9 +36,12 @@ input[type=range]{width:min(200px,40vw)}
 .grid{max-width:900px}
 .g:not([hidden]){display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-content:start;align-items:center}
 .g h2{grid-column:1/-1}
-.g>canvas:not(.ph){grid-column:1;grid-row:2/span 4;width:min(52vw,64vh,460px)}
+.g>canvas:not(.ph){grid-column:1;grid-row:2/span 6;width:min(52vw,64vh,460px)}
 .g>:not(h2):not(canvas),.g>canvas.ph{grid-column:2}
 }
+.circ{display:block;margin:4px auto;width:min(100%,300px);font:14px system-ui}
+pre{text-align:left;overflow-x:auto;margin:4px 0;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font-size:.78rem}
+.g details{min-width:0}
 </style>
 </head>
 <body>
@@ -76,6 +79,19 @@ function calc(g){
   const f=t=>t?`<span>${t}</span>`:'';
   const gk=g.k?'1/√2':'',sk=s.h?'1/√2':'',k=g.k&&s.h?'1/2':gk||sk;
   return `<div class="calc">${f(gk)}${mat}${f(sk)}${col(v)}</div><div class="calc">= ${f(k)}${col(work,1)}</div><div class="calc">= ${f(k)}${col(r.slice(0,2),1)} = <b>${r[2]}</b></div>`;
+}
+// start state is prepared from |0⟩: [gate label, qiskit call]
+const PREP={'|0⟩':[],'|1⟩':[['X','x']],'|+⟩':[['H','h']],'|i⟩':[['H','h'],['S','s']]};
+function circuit(g){
+  const ops=[...PREP[state].map(([n])=>[n,false]),[g.n,true]];
+  const end=56+ops.length*46;
+  const boxes=ops.map(([n,main],i)=>{const x=48+i*46;return `<rect x="${x}" y="8" width="32" height="32" rx="4" style="fill:${main?`var(--${g.c})`:'var(--bg)'};stroke:${main?`var(--${g.c})`:'var(--line)'}"/><text x="${x+16}" y="29" text-anchor="middle" style="fill:${main?'var(--bg)':'var(--ink)'};font-weight:700">${n}</text>`}).join('');
+  return `<svg class="circ" viewBox="0 0 300 48" role="img" aria-label="Circuit: ${ops.map(o=>o[0]).join(', then ')} on one qubit starting in |0⟩"><text x="2" y="29" style="fill:var(--ink)">q |0⟩</text><line x1="36" y1="24" x2="${end}" y2="24" style="stroke:var(--ink)"/>${boxes}<text x="${end+6}" y="29" style="fill:var(--ink)">${g.r[state][2].length<9?g.r[state][2]:'output'}</text></svg>`;
+}
+function code(g){
+  return ['from qiskit import QuantumCircuit','from qiskit.quantum_info import Statevector','','qc = QuantumCircuit(1)',
+    ...PREP[state].map(([,f])=>`qc.${f}(0)  # prepare ${state}`),
+    `qc.${g.n.toLowerCase()}(0)  # ${g.n} gate`,'','print(qc.draw())','print(Statevector(qc))'].join('\n');
 }
 // Rodrigues rotation of vector b about unit axis n
 function rotate(b,n,t){
@@ -154,13 +170,14 @@ const press=(id,k)=>[...$(id).children].forEach(b=>b.setAttribute('aria-pressed'
 function show(){
   stop();angle=0;press('states',state);press('gates',gate.n);
   G.forEach(g=>g.el.hidden=g!==gate);
-  gate.math.innerHTML=calc(gate);gate.res.textContent=`${gate.n}${state} = ${gate.r[state][2]}`;render();
+  gate.math.innerHTML=calc(gate);gate.el.querySelector('.cw').innerHTML=circuit(gate);gate.el.querySelector('pre').textContent=code(gate);gate.el.querySelector('pre+button').textContent='Copy code';gate.res.textContent=`${gate.n}${state} = ${gate.r[state][2]}`;render();
 }
 function setState(k){state=k;show()}
 function stop(){cancelAnimationFrame(anim)}
 G.forEach(g=>{
   const el=document.createElement('section');el.className='g';el.style.setProperty('--c',`var(--${g.c})`);
-  g.el=el;el.innerHTML=`<h2>${g.n==='H'?'Hadamard (H)':g.n} gate: ${g.deg}° turn about ${g.about}</h2><canvas aria-label="Bloch sphere for the ${g.n} gate"></canvas><canvas class="ph" aria-label="Phase of each amplitude"></canvas><div class="res"></div><p></p><details><summary>Show matrix steps</summary><div></div></details>`;
+  g.el=el;el.innerHTML=`<h2>${g.n==='H'?'Hadamard (H)':g.n} gate: ${g.deg}° turn about ${g.about}</h2><canvas aria-label="Bloch sphere for the ${g.n} gate"></canvas><canvas class="ph" aria-label="Phase of each amplitude"></canvas><div class="res"></div><p></p><details><summary>Show matrix steps</summary><div></div></details><div class="cw"></div><details><summary>Show Qiskit code</summary><pre></pre><button type="button">Copy code</button></details>`;
+  const copy=el.querySelector('pre+button');copy.onclick=()=>navigator.clipboard.writeText(el.querySelector('pre').textContent).then(()=>copy.textContent='Copied',()=>copy.textContent='Select the code to copy');
   $('grid').append(el);
   g.cv=el.querySelector('canvas');g.note=el.querySelector('p');g.math=el.querySelector('details div');g.res=el.querySelector('.res');
   let last;
