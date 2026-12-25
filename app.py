@@ -32,7 +32,8 @@ def run():
                 f.write(code)
             env = {"PATH": os.environ.get("PATH", ""), "HOME": d, "USERPROFILE": d,
                    "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),
-                   "PYTHONIOENCODING": "utf-8", "OMP_NUM_THREADS": "1"}
+                   "PYTHONIOENCODING": "utf-8", "OMP_NUM_THREADS": "1",
+                   "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
             with open(log, "wb") as out:
                 try:
                     subprocess.run([sys.executable, script], cwd=d, env=env, stdout=out,
