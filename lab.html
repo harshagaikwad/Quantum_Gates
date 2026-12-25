@@ -1,0 +1,96 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>HRG quantum lab</title>
+<style>
+:root{color-scheme:light dark;--bg:#fbfcfe;--ink:#14213d;--line:#8d99b3;--s:#6b3fc4;--arr:#b0207a}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1628;--ink:#e8edf8;--line:#6b7897;--s:#b594ff;--arr:#ff74c0}}
+body{margin:auto;max-width:900px;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+section{border:1px solid var(--line);border-top:5px solid var(--s);border-radius:16px;padding:14px;margin:16px 0}
+h2{margin:0 0 8px;font-size:1.25rem}a{color:inherit}
+button,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px 12px;margin:2px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+canvas{display:block;margin:auto;width:min(100%,340px)}
+input[type=range]{width:min(100%,340px);vertical-align:middle}
+.wire{display:flex;align-items:center;gap:4px;overflow-x:auto}.wire button{min-width:64px}
+textarea,pre{box-sizing:border-box;width:100%;font:14px/1.45 ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;padding:10px;background:transparent;color:inherit}
+pre{overflow:auto;min-height:60px}
+</style></head><body>
+<h1>Quantum lab</h1><p><a href="/">Back to the gate explorer</a></p>
+<section><h2>Choose the angles</h2>
+<p><label>θ <input type="range" id="th" min="0" max="180" value="60"></label> <b id="thv"></b><br>
+<label>φ <input type="range" id="ph" min="0" max="360" value="0"></label> <b id="phv"></b></p>
+<canvas id="bloch" width="340" height="340" aria-label="Bloch sphere"></canvas>
+<p id="state" style="text-align:center"></p><button id="useState">Write this state as Qiskit code</button></section>
+<section><h2>Build a circuit</h2>
+<p>Pick a gate, then click a box. RX, RY and RZ use the θ chosen above. CX puts the control on the clicked wire and the target on the next wire.</p>
+<p><label>Qubits <select id="n"><option>1</option><option selected>2</option><option>3</option></select></label></p>
+<div id="palette"></div><div id="wires"></div><button id="clear">Clear circuit</button></section>
+<section><h2>Qiskit code</h2>
+<textarea id="code" rows="18" spellcheck="false" aria-label="Qiskit code"></textarea>
+<p><button id="run">Run on Aer simulator</button></p><pre id="out" aria-live="polite">Output appears here.</pre></section>
+<script>
+const $=id=>document.getElementById(id), rad=d=>d*Math.PI/180, COLS=6;
+let gate="H", grid;
+function program(n,ops){return `from qiskit import QuantumCircuit
+from qiskit.quantum_info import Statevector
+from qiskit_aer import AerSimulator
+
+qc = QuantumCircuit(${n})
+${ops.join("\n")}
+
+print(qc.draw("text"))
+print("Statevector:", Statevector(qc).data.round(3))
+
+qc.measure_all()
+sim = AerSimulator()
+counts = sim.run(qc, shots=1024).result().get_counts()
+print("\\nCounts (qubit 0 is the rightmost bit):")
+for bits, c in sorted(counts.items()):
+    print(bits, "#" * round(40 * c / 1024), c)
+`}
+function sphere(){
+ const t=+$("th").value, p=+$("ph").value, g=$("bloch").getContext("2d"), css=getComputedStyle(document.body);
+ const P=(x,y,z)=>[170+130*(.94*y-.35*x),170-130*(.94*z-.3*x)];
+ const path=(pts,col,w)=>{g.beginPath();pts.forEach((q,i)=>i?g.lineTo(...P(...q)):g.moveTo(...P(...q)));g.strokeStyle=col;g.lineWidth=w;g.stroke()};
+ const line=css.getPropertyValue("--line"), arr=css.getPropertyValue("--arr");
+ g.clearRect(0,0,340,340);g.beginPath();g.arc(170,170,130,0,7);g.strokeStyle=line;g.lineWidth=1;g.stroke();
+ path([...Array(73)].map((_,i)=>[Math.cos(rad(i*5)),Math.sin(rad(i*5)),0]),line,1);
+ g.fillStyle=css.color;g.font="15px system-ui";
+ [[[1,0,0],"x"],[[0,1,0],"y"],[[0,0,1],"|0⟩"],[[0,0,-1],"|1⟩"]].forEach(([v,l])=>{path([[0,0,0],v],line,1);g.fillText(l,...P(...v.map(a=>a*1.15)))});
+ const v=[Math.sin(rad(t))*Math.cos(rad(p)),Math.sin(rad(t))*Math.sin(rad(p)),Math.cos(rad(t))];
+ path([[0,0,0],v],arr,4);g.beginPath();g.arc(...P(...v),7,0,7);g.fillStyle=arr;g.fill();
+ const a=Math.cos(rad(t/2)), b=Math.sin(rad(t/2));
+ $("thv").textContent=t+"°";$("phv").textContent=p+"°";
+ $("state").textContent=`|ψ⟩ = ${a.toFixed(3)} |0⟩ + e^(i${p}°) ${b.toFixed(3)} |1⟩. P(0) = ${(a*a*100).toFixed(1)}%, P(1) = ${(b*b*100).toFixed(1)}%`;
+}
+function write(){
+ const ops=[], n=grid.length, th=rad(+$("th").value).toFixed(4);
+ for(let c=0;c<COLS;c++)grid.forEach((row,q)=>{const g=row[c];
+  if(!g||g==="⊕")return;
+  if(g==="CX")ops.push(`qc.cx(${q}, ${(q+1)%n})`);
+  else if(g[0]==="R"){const[name,a]=g.split(" ");ops.push(`qc.${name.toLowerCase()}(${a}, ${q})`)}
+  else ops.push(`qc.${g.toLowerCase()}(${q})`)});
+ $("code").value=program(n,ops);
+}
+function button(text,fn){const b=document.createElement("button");b.textContent=text;b.onclick=fn;return b}
+function clearColumn(c,q){const n=grid.length,g=grid[q][c];
+ if(g==="CX")grid[(q+1)%n][c]="";
+ if(g==="⊕")grid[(q+n-1)%n][c]="";
+ grid[q][c]=""}
+function place(q,c){const n=grid.length,t=(q+1)%n,had=grid[q][c];
+ clearColumn(c,q);
+ if(!had){
+  if(gate==="CX"){if(n<2)return;clearColumn(c,t);grid[q][c]="CX";grid[t][c]="⊕"}
+  else grid[q][c]=gate[0]==="R"?`${gate} ${rad(+$("th").value).toFixed(4)}`:gate}
+ draw();write()}
+function draw(){$("wires").replaceChildren(...grid.map((row,q)=>{const d=document.createElement("div");d.className="wire";d.append("q"+q,...row.map((g,c)=>button(g==="CX"?"● q"+(q+1)%grid.length:g.split(" ")[0]||"—",()=>place(q,c))));return d}))}
+function reset(){grid=[...Array(+$("n").value)].map(()=>Array(COLS).fill(""));draw();write()}
+["H","X","Y","Z","S","T","RX","RY","RZ","CX"].forEach(g=>{const b=button(g,()=>{gate=g;[...$("palette").children].forEach(x=>x.ariaPressed=x===b)});b.ariaPressed=g===gate;$("palette").append(b)});
+$("th").oninput=$("ph").oninput=sphere;
+$("n").onchange=$("clear").onclick=reset;
+$("useState").onclick=()=>{$("code").value=program(1,[`qc.u(${rad(+$("th").value).toFixed(4)}, ${rad(+$("ph").value).toFixed(4)}, 0, 0)`]);$("code").scrollIntoView()};
+$("run").onclick=async()=>{$("run").disabled=true;$("out").textContent="Running…";
+ try{const r=await fetch("/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:$("code").value})});$("out").textContent=(await r.json()).output}
+ catch{$("out").textContent="No reply from the server. Start it with python app.py and open http://127.0.0.1:5000/lab"}
+ $("run").disabled=false};
+sphere();reset();
+</script></body></html>

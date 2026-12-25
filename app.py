@@ -1,7 +1,7 @@
 import os, subprocess, sys, tempfile, threading
 from flask import Flask, jsonify, request, send_from_directory
 
-app = Flask(__name__, static_folder="static")
+app = Flask(__name__, static_folder=None)
 app.config["MAX_CONTENT_LENGTH"] = 20_000
 slots = threading.Semaphore(4)          # at most 4 runs at once
 
@@ -12,11 +12,11 @@ def limits():                           # Linux/macOS only
 
 @app.get("/")
 def home():
-    return send_from_directory("static", "index.html")
+    return send_from_directory(app.root_path, "index.html")
 
 @app.get("/lab")
 def lab():
-    return send_from_directory("static", "lab.html")
+    return send_from_directory(app.root_path, "lab.html")
 
 @app.post("/run")
 def run():
