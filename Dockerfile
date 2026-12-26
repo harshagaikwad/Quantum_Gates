@@ -5,4 +5,5 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 RUN useradd -m runner
 USER runner
-CMD ["gunicorn","-b","0.0.0.0:5000","--threads","8","--timeout","60","app:app"]
+RUN python -c "import matplotlib.pyplot"
+CMD gunicorn -b 0.0.0.0:${PORT:-5000} --workers 1 --threads 8 --timeout 130 app:app

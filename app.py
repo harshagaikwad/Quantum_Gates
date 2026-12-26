@@ -1,9 +1,11 @@
 import base64, glob, os, subprocess, sys, tempfile, threading
 from flask import Flask, jsonify, request, send_from_directory
 
+from safe import rebuild
+
 app = Flask(__name__, static_folder=None)
 app.config["MAX_CONTENT_LENGTH"] = 20_000
-slots = threading.Semaphore(4)          # at most 4 runs at once
+slots = threading.Semaphore(1)          # one run at a time, to fit free hosting
 
 def limits():                           # Linux/macOS only
     import resource
@@ -27,7 +29,10 @@ def run():
     code = (request.get_json(silent=True) or {}).get("code", "")
     if not isinstance(code, str) or not code.strip():
         return jsonify(output="Write some code first."), 400
-    if not slots.acquire(blocking=False):
+    code = rebuild(code)
+    if code is None:
+        return jsonify(output="This public site runs only the gates and algorithms on the page. Reload and try again."), 400
+    if not slots.acquire(timeout=45):
         return jsonify(output="Server is busy. Try again in a few seconds."), 429
     try:
         with tempfile.TemporaryDirectory() as d:
@@ -40,11 +45,11 @@ def run():
             with open(log, "wb") as out:
                 try:
                     subprocess.run([sys.executable, script], cwd=d, env=env, stdout=out,
-                                   stderr=subprocess.STDOUT, timeout=30,
+                                   stderr=subprocess.STDOUT, timeout=60,
                                    preexec_fn=limits if os.name == "posix" else None)
                     note = ""
                 except subprocess.TimeoutExpired:
-                    note = "\nStopped: the run took more than 30 seconds."
+                    note = "\nStopped: the run took more than 60 seconds."
             images = []
             for png in sorted(glob.glob(os.path.join(d, "*.png")))[:4]:
                 with open(png, "rb") as f:
