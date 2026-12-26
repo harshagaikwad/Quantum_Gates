@@ -1,7 +1,7 @@
 # HRG quantum lab
 
 ## Run on your computer (Python 3.10+)
-    pip install flask qiskit qiskit-aer
+    pip install -r requirements.txt
     python app.py
 Open http://127.0.0.1:5000 (gate explorer) or http://127.0.0.1:5000/lab
 

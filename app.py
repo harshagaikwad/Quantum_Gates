@@ -1,4 +1,4 @@
-import os, subprocess, sys, tempfile, threading
+import base64, glob, os, subprocess, sys, tempfile, threading
 from flask import Flask, jsonify, request, send_from_directory
 
 app = Flask(__name__, static_folder=None)
@@ -8,7 +8,7 @@ slots = threading.Semaphore(4)          # at most 4 runs at once
 def limits():                           # Linux/macOS only
     import resource
     resource.setrlimit(resource.RLIMIT_CPU, (20, 20))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (1_000_000, 1_000_000))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (5_000_000, 5_000_000))
 
 @app.get("/")
 def home():
@@ -17,6 +17,10 @@ def home():
 @app.get("/lab")
 def lab():
     return send_from_directory(app.root_path, "lab.html")
+
+@app.get("/runner.js")
+def runner():
+    return send_from_directory(app.root_path, "runner.js")
 
 @app.post("/run")
 def run():
@@ -30,10 +34,9 @@ def run():
             script, log = os.path.join(d, "main.py"), os.path.join(d, "out.txt")
             with open(script, "w", encoding="utf-8") as f:
                 f.write(code)
-            env = {"PATH": os.environ.get("PATH", ""), "HOME": d, "USERPROFILE": d,
-                   "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),
-                   "PYTHONIOENCODING": "utf-8", "OMP_NUM_THREADS": "1",
-                   "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
+            env = {k: v for k, v in os.environ.items()
+                   if not any(w in k for w in ("TOKEN", "SECRET", "KEY"))}
+            env.update(MPLBACKEND="Agg", PYTHONIOENCODING="utf-8", OMP_NUM_THREADS="1")
             with open(log, "wb") as out:
                 try:
                     subprocess.run([sys.executable, script], cwd=d, env=env, stdout=out,
@@ -42,8 +45,12 @@ def run():
                     note = ""
                 except subprocess.TimeoutExpired:
                     note = "\nStopped: the run took more than 30 seconds."
+            images = []
+            for png in sorted(glob.glob(os.path.join(d, "*.png")))[:4]:
+                with open(png, "rb") as f:
+                    images.append(base64.b64encode(f.read()).decode())
             with open(log, encoding="utf-8", errors="replace") as f:
-                return jsonify(output=(f.read(20_000) + note) or "Finished with no output. Use print().")
+                return jsonify(output=(f.read(20_000) + note) or "Finished.", images=images)
     finally:
         slots.release()
 

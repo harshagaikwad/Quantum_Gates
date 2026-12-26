@@ -1,4 +1,6 @@
 flask
 qiskit
 qiskit-aer
+matplotlib
+pylatexenc
 gunicorn

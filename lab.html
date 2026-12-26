@@ -13,6 +13,7 @@ input[type=range]{width:min(100%,340px);vertical-align:middle}
 .wire{display:flex;align-items:center;gap:4px;overflow-x:auto}.wire button{min-width:64px}
 textarea,pre{box-sizing:border-box;width:100%;font:14px/1.45 ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;padding:10px;background:transparent;color:inherit}
 pre{overflow:auto;min-height:60px}
+img{display:block;max-width:100%;margin:8px auto;background:#fff}
 </style></head><body>
 <h1>Quantum lab</h1><p><a href="/">Back to the gate explorer</a></p>
 <section><h2>Choose the angles</h2>
@@ -24,29 +25,14 @@ pre{overflow:auto;min-height:60px}
 <p>Pick a gate, then click a box. RX, RY and RZ use the θ chosen above. CX puts the control on the clicked wire and the target on the next wire.</p>
 <p><label>Qubits <select id="n"><option>1</option><option selected>2</option><option>3</option></select></label></p>
 <div id="palette"></div><div id="wires"></div><button id="clear">Clear circuit</button></section>
+<section><h2>Algorithms</h2><p>Pick one to load its code, then press Run.</p><div id="algos"></div></section>
 <section><h2>Qiskit code</h2>
 <textarea id="code" rows="18" spellcheck="false" aria-label="Qiskit code"></textarea>
-<p><button id="run">Run on Aer simulator</button></p><pre id="out" aria-live="polite">Output appears here.</pre></section>
+<p><button id="run">Run on Aer simulator</button></p><pre id="out" aria-live="polite"></pre><div id="img"></div></section>
+<script src="/runner.js"></script>
 <script>
 const $=id=>document.getElementById(id), rad=d=>d*Math.PI/180, COLS=6;
 let gate="H", grid;
-function program(n,ops){return `from qiskit import QuantumCircuit
-from qiskit.quantum_info import Statevector
-from qiskit_aer import AerSimulator
-
-qc = QuantumCircuit(${n})
-${ops.join("\n")}
-
-print(qc.draw("text"))
-print("Statevector:", Statevector(qc).data.round(3))
-
-qc.measure_all()
-sim = AerSimulator()
-counts = sim.run(qc, shots=1024).result().get_counts()
-print("\\nCounts (qubit 0 is the rightmost bit):")
-for bits, c in sorted(counts.items()):
-    print(bits, "#" * round(40 * c / 1024), c)
-`}
 function sphere(){
  const t=+$("th").value, p=+$("ph").value, g=$("bloch").getContext("2d"), css=getComputedStyle(document.body);
  const P=(x,y,z)=>[170+130*(.94*y-.35*x),170-130*(.94*z-.3*x)];
@@ -88,9 +74,6 @@ function reset(){grid=[...Array(+$("n").value)].map(()=>Array(COLS).fill(""));dr
 $("th").oninput=$("ph").oninput=sphere;
 $("n").onchange=$("clear").onclick=reset;
 $("useState").onclick=()=>{$("code").value=program(1,[`qc.u(${rad(+$("th").value).toFixed(4)}, ${rad(+$("ph").value).toFixed(4)}, 0, 0)`]);$("code").scrollIntoView()};
-$("run").onclick=async()=>{$("run").disabled=true;$("out").textContent="Running…";
- try{const r=await fetch("/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:$("code").value})});$("out").textContent=(await r.json()).output}
- catch{$("out").textContent="No reply from the server. Start it with python app.py and open http://127.0.0.1:5000/lab"}
- $("run").disabled=false};
+for(const [name,code] of Object.entries(ALGORITHMS))$("algos").append(button(name,()=>{$("code").value=code;clearOutput();$("code").scrollIntoView()}));
 sphere();reset();
 </script></body></html>
